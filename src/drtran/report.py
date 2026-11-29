@@ -51,7 +51,7 @@ def build_forecast_result(fit, cast_spec, series=0, horizon=12, origin=None):
     from fue.forecast import ForecastResult
 
     from .estimate import _f1f2
-    from .forecast import forecast, to_level
+    from .forecast import forecast_at, to_level
     from .netid import residuals as drtran_residuals
 
     sc = cast_spec.series[series]
@@ -59,7 +59,8 @@ def build_forecast_result(fit, cast_spec, series=0, horizon=12, origin=None):
     freq = int(getattr(model.series, "freq", 1) or 1)
     refc = float(getattr(model, "refactor", 1.0) or 1.0)
 
-    fc = forecast(fit, L=horizon, origin=origin, embed=fit.embed)
+    # BUG-90: `cast_spec` may be the data cut at a later origin than the window
+    fc = forecast_at(fit, cast_spec, L=horizon, origin=origin, embed=fit.embed)
     level, star_f, star_h = to_level(fc, cast_spec, series=series,
                                      origin=origin, transformed=True)
     star = np.concatenate([star_h, star_f])

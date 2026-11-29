@@ -364,10 +364,21 @@ def _forecast_block(fit, cast_spec, horizon, origin):
     itself: with a log transformation and refactor=100 a difference of 100*log IS
     the percentage change, exactly rather than approximately.
     """
-    from .forecast import forecast, to_level, variance_decomposition
+    from .forecast import (forecast, forecast_at, to_level,
+                           variance_decomposition)
     from .netid import residuals
 
-    fc = forecast(fit, L=horizon, origin=origin)
+    # BUG-90. `cast_spec` is the data cut at the forecast ORIGIN; the fit's
+    # own cast is the estimation WINDOW. When they differ (`-estwin E -O g`)
+    # the forecast leaves from the origin with the window's parameters and
+    # the window's scale, as the C does. Forecasting the fit's cast here gave
+    # the path that leaves from the window end, printed under the origin's
+    # dates and integrated on the origin's levels.
+    if cast_spec is fit.cast_spec:
+        fc = forecast(fit, L=horizon, origin=origin)
+    else:
+        fc = forecast_at(fit, cast_spec, L=horizon, origin=origin,
+                         embed=fit.embed)
     a, ifa = residuals(fit.x, cast_spec, embed=fit.embed)
     out = []
 
@@ -703,6 +714,7 @@ def _run(o, files):
             parts.append(report_fixed_mu_drift(warns))
 
     # ── forecast ─────────────────────────────────────────────────────────────
+    fc_cs = cs
     if o["horizon"] > 0:
         # the origin: -O wins, then the window end, then the data end. -O -1 is
         # the CURRENT end, which is the real-time mode.
@@ -746,15 +758,16 @@ def _run(o, files):
             raise CliError(f"cannot open the aggregates file {o['aggr']}")
         from .aggregate import (forecast_aggregates, read_aggregates,
                                 report_aggregates)
-        from .forecast import forecast as _fcast
+        from .forecast import forecast_at as _fcast
         try:
             aggs = read_aggregates(o["aggr"], names)
         except ValueError as e:
             raise CliError(str(e))
-        fcA = _fcast(f, L=o["horizon"], embed=o["embed"])
+        # BUG-90: from the same origin as the forecast report, not the window end
+        fcA = _fcast(f, fc_cs, L=o["horizon"], embed=o["embed"])
         parts.append("")
         parts.append(report_aggregates(
-            forecast_aggregates(fcA, cs, aggs)))
+            forecast_aggregates(fcA, fc_cs, aggs)))
 
     # ── write the re-estimated univariate blocks back out ────────────────────
     if o["write_inp"]:
@@ -788,7 +801,7 @@ def _run(o, files):
         from .report import write_forecast_report as _html
         stem = o["model_name"] or f"{names[0]}_{names[1]}"
         try:
-            _html(f, cs, f"{stem}.html", series=0, horizon=o["horizon"])
+            _html(f, fc_cs, f"{stem}.html", series=0, horizon=o["horizon"])
         except ImportError as e:
             raise CliError(f"-L needs jinja2 and matplotlib: {e}")
         parts.append("")
