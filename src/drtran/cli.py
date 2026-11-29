@@ -418,11 +418,9 @@ def _forecast_block(fit, cast_spec, horizon, origin):
         # ERR is the one-step innovation in the SAME metric as the variations,
         # which is what a column sitting next to them should hold. These are the
         # RAW innovations, whose sample variance is Sigma_ii -- verified. The C
-        # prints `L^-1 a` there instead, the STANDARDIZED ones (Cholesky factor
-        # of Q), whose variance is sigma2 for every series however different
-        # their scales; multiplied by the report's percentage factor that is
-        # neither a percentage nor a residual. The two columns will not agree,
-        # and that is deliberate: see docs/PORTE.md 5.5.
+        # printed `L^-1 a` there, the STANDARDIZED ones, until BUG-55 was fixed
+        # in it (2026-09-27); since then the two columns agree. The story is in
+        # docs/PORTE.md 5.5.
         n_res = 0 if ifa or a is None else a.shape[0]
         lost = nb - n_res                      # observations the differencing ate
         for t in range(max(1, nb - horizon), nb + 1):

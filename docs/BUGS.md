@@ -3217,7 +3217,7 @@ Q[2,2] de partida (WTI, ES_CPI): C 0.000993917   puerto 0.000910335
 **Reproducción.** `python3 scripts/repro_bug90_origen_con_ventana.py` (sale con 1 mientras esté abierto). Sobre `tests/data/passthrough`, `-b 0 -estwin 180 -O -1 -f 4`:
 ```
                       WTI 1/2020   variación    agregado IPC_ES + WTI, l = 1
-C (drtran 1.0)           60.94       +1.76       158.08   sd 4.7069
+C (main, 78fdaef)        60.94       +1.76       158.07   sd 4.7069
 puerto, antes            60.59       +1.17       147.90   sd 4.1152
 puerto, después          60.94       +1.76       158.07   sd 4.7069
 ```
@@ -3234,4 +3234,4 @@ La variación de +1,17 del puerto era la de 1/2017, la primera tras la ventana.
 - Sin `-estwin`, o sin `-O`, no cambia nada.
 - Tests: `tests/test_bug90_origen_con_ventana.py`.
 
-**Queda aparte.** En este mismo par de ficheros el IPC_ES difiere en 0,02 entre el C y el puerto (97,14 y 97,12 a un paso), también con el origen en el final de la ventana, donde este defecto no interviene (94,76 y 94,78; ERR de 1/2017: 0,26 y 0,29), con la misma verosimilitud. Es otra discrepancia, sin estudiar. Y el C termina con violación de segmento si `-estwin` es mayor que el número de observaciones.
+**Corrección (2026-11-29, el mismo día).** La primera versión de este parte daba como referencia del C un binario instalado del 20 de septiembre, anterior a BUG-55, y anotaba «aparte» dos cosas que eran de ese binario y no del C: una diferencia de 0,02 en el IPC_ES entre el C y el puerto, y una violación de segmento con `-estwin` mayor que la muestra. Con el C de `atsw-gui` main (78fdaef) ninguna de las dos existe: el IPC_ES a un paso es 97,1225 en los dos y el agregado 158,0654 en los dos. La tabla de arriba lleva ya los números del C actual. El defecto de este parte no cambia.

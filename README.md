@@ -174,9 +174,10 @@ theoretical. `-C FILE` writes the per-origin errors as CSV.
 `-L` writes the SPS forecast report — **fuf's own**, so a univariate report from
 fuf and a transfer-function report from drtran are the same page.
 
-What is not ported yet (`-a`) is **refused with exit code 2, not
-ignored**: a silently dropped option is how a script starts publishing numbers
-that answer a different question.
+`-a FILE` reports linear combinations of the series (aggregates) with their
+`c'Vc` band. An option the port does not know is **refused with exit code 2,
+not ignored**: a silently dropped option is how a script starts publishing
+numbers that answer a different question.
 
 ## Status — 0.1.0b1, first beta
 
