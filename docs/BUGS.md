@@ -3209,3 +3209,29 @@ Q[2,2] de partida (WTI, ES_CPI): C 0.000993917   puerto 0.000910335
 
 **Arreglo propuesto.** Decidir cuál es la semilla de la escuela. La del puerto es la razón de varianzas de las innovaciones, que es lo que Q contiene; la del C es la de las series. Cambiarla en el C mueve las iteraciones y los goldens de la batería: es un cambio de motor y va con todas las baterías.
 
+
+## BUG-90. Con ventana fija y origen posterior (`-estwin E -O g`, `-O -1`) el puerto prevé desde el final de la VENTANA y lo imprime con las fechas del origen — **FIXED 2026-11-29**
+
+**Qué es.** `-estwin E` estima una vez en 1..E y fija los parámetros; `-O g` pone el origen de la previsión en otra observación, y `-O -1` en el final actual de los datos, que es el modo de seguimiento (SPS en tiempo real: llega un dato, nuevo origen, mismos parámetros). El C reconstruye la serie estacionaria en el origen y prevé desde ahí con los parámetros y la escala de la ventana (`transfer_forecast(x, npar, H, varma1.sigma2, …)`, `drtran.c`). El puerto construía el cast cortado en el origen (`fc_cs`) y lo pasaba a `_forecast_block`, pero dentro se llamaba a `forecast(fit, …)`, que toma el cast del propio ajuste: el de la ventana. La senda que salía era la de la ventana —previsiones de E+1…E+H—, integrada sobre los niveles del origen y rotulada con sus fechas. Los agregados (`-a`) y el informe HTML (`-L`) salían también de la ventana.
+
+**Reproducción.** `python3 scripts/repro_bug90_origen_con_ventana.py` (sale con 1 mientras esté abierto). Sobre `tests/data/passthrough`, `-b 0 -estwin 180 -O -1 -f 4`:
+```
+                      WTI 1/2020   variación    agregado IPC_ES + WTI, l = 1
+C (drtran 1.0)           60.94       +1.76       158.08   sd 4.7069
+puerto, antes            60.59       +1.17       147.90   sd 4.1152
+puerto, después          60.94       +1.76       158.07   sd 4.7069
+```
+La variación de +1,17 del puerto era la de 1/2017, la primera tras la ventana.
+
+**Cómo se encontró.** Al homologar la previsión de drtran con forsil (Mauricio, 1997) sobre la red m6-3: P a un paso salía 31968,3 frente a 32000,4.
+
+**Qué cuesta.** En el modo de seguimiento el puerto daba una previsión que no usa ninguna de las observaciones posteriores a la ventana. mtram no se ve afectado: `forecast` y `evaluate` no pasan por aquí.
+
+### Fixed (2026-11-29)
+
+- `forecast.forecast_at(fit, cast_spec, L, origin)`: prevé un ajuste sobre un cast que puede no ser el suyo. Con el suyo es `forecast(fit, …)`; con otro, los datos son los del origen y los parámetros y la escala los de la ventana, como en el C. `forecast` admite `sigma2` y `Forecast` lo publica.
+- La CLI decide el cast del origen una vez y lo usan el informe de previsión, los agregados y `-L`. `report.build_forecast_result` pasa por `forecast_at`.
+- Sin `-estwin`, o sin `-O`, no cambia nada.
+- Tests: `tests/test_bug90_origen_con_ventana.py`.
+
+**Queda aparte.** En este mismo par de ficheros el IPC_ES difiere en 0,02 entre el C y el puerto (97,14 y 97,12 a un paso), también con el origen en el final de la ventana, donde este defecto no interviene (94,76 y 94,78; ERR de 1/2017: 0,26 y 0,29), con la misma verosimilitud. Es otra discrepancia, sin estudiar. Y el C termina con violación de segmento si `-estwin` es mayor que el número de observaciones.

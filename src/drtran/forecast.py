@@ -255,6 +255,7 @@ class Forecast:
     x: np.ndarray = None               # the fitted vector, for `to_level`
     psi_level: np.ndarray = None       # (L+1, m, m) integrated weights psi*
     sigma: np.ndarray = None           # (m, m) REDUCED-FORM innovation covariance
+    sigma2: float = None               # the concentrated scale that `sigma` carries
     phi0: np.ndarray = None            # Phi(0), to recover the STRUCTURAL form
 
     @property
@@ -274,12 +275,19 @@ class Forecast:
         return f"Forecast(L={self.L}, m={self.f.shape[1]})"
 
 
-def forecast(x, cast_spec=None, L=12, origin=None, embed=True, xitol=-1e-3):
+def forecast(x, cast_spec=None, L=12, origin=None, embed=True, xitol=-1e-3,
+             sigma2=None):
     """Forecast the fitted model `L` periods ahead.
 
     `x` is the full parameter vector with its `cast_spec`, or a `Fit`. The
     differencing (d, D, s) is read per series from the `.pre`, which is where it
     lives — the cast never sees the level.
+
+    `sigma2`, when given, is the innovation scale to use instead of the one
+    concentrated on this cast's sample. It is how the fixed window forecasts
+    from a later origin (`-estwin E -O g`): the data run to the origin, the
+    parameters AND the scale are the window's, as in the C
+    (`transfer_forecast(x, ..., varma1.sigma2)`, BUG-90).
     """
     from .netid import residuals
 
@@ -316,7 +324,9 @@ def forecast(x, cast_spec=None, L=12, origin=None, embed=True, xitol=-1e-3):
                                     mu, phi, theta, sigma, w, 1.0, xitol, False)
     if ifa2 or not f1 > 0:
         raise RuntimeError(f"cannot concentrate sigma2: ifault={ifa2}")
-    sigma2 = float(f1) / (n_ * m_)
+    if sigma2 is None:
+        sigma2 = float(f1) / (n_ * m_)
+    sigma2 = float(sigma2)
     sigma = np.asarray(sigma, float) * sigma2
 
     f = forecast_mean(phi, theta, mu, w, a, L, origin)
@@ -373,7 +383,26 @@ def forecast(x, cast_spec=None, L=12, origin=None, embed=True, xitol=-1e-3):
     return Forecast(f=f, var_w=var_w, var_level=var_level, var_diff=var_diff,
                     var_annual=var_annual, names=list(cast_spec.names),
                     x=np.asarray(x, float), psi_level=psis, sigma=sigma,
-                    phi0=np.asarray(phi0, float))
+                    sigma2=sigma2, phi0=np.asarray(phi0, float))
+
+
+def forecast_at(fit, cast_spec, L=12, origin=None, embed=None, xitol=-1e-3):
+    """Forecast a `Fit` on a cast that may NOT be the one it was estimated on.
+
+    `cast_spec` is the data cut at the forecast origin. When it is the fit's
+    own cast this is `forecast(fit, ...)`. When it is another one (the fixed
+    window, `-estwin E -O g`) the forecast leaves from that cast's end with
+    the window's parameters and the window's innovation scale: the C's
+    `transfer_forecast(x, ..., varma1.sigma2)` after it rebuilds the stationary
+    series at the origin (BUG-90).
+    """
+    if embed is None:
+        embed = getattr(fit, "embed", True)
+    if cast_spec is None or cast_spec is fit.cast_spec:
+        return forecast(fit, L=L, origin=origin, embed=embed, xitol=xitol)
+    s2 = forecast(fit, L=1, embed=embed, xitol=xitol).sigma2
+    return forecast(fit.x, cast_spec, L=L, origin=origin, embed=embed,
+                    xitol=xitol, sigma2=s2)
 
 
 def _levels_of(x, cast_spec, series, L):

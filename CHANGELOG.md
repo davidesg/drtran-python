@@ -4,6 +4,13 @@ Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`
 
 ## Unreleased
 
+**The fixed window forecasts from the origin it is told (BUG-90).** With
+`-estwin E -O g` (and `-O -1`, the real-time mode) the port forecast the
+window's own cast and printed that path under the origin's dates; the
+aggregates (`-a`) and the HTML report (`-L`) left from the window end too.
+They now leave from the origin with the window's parameters and scale, as the
+C does. New `forecast.forecast_at`; `forecast` accepts `sigma2`.
+
 **mtram, identification and diagnosis (P07 register: BUG-82 to BUG-85).**
 - BUG-82: `refine_link` reads the free weights in three ways (decay, cut,
   unclear) with a decay test that tolerates noise; a long noisy tail is no
