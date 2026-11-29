@@ -462,6 +462,8 @@ uso.
       So the two columns disagree on purpose: the C multiplies a standardized
       innovation by the report's percentage factor, which is neither a
       percentage nor a residual. Left alone in the C.
+      SUPERSEDED: BUG-55 (C, 2026-09-27) fixed it at the root (`atf = FALSE`);
+      the two columns agree since then (checked 2026-11-29).
       Tests: `test_diagnose.py` (+2).
 - [x] **The nu(k) weights with their standard errors — DONE** (`irf.py`).
       `nu_k` is the response of the output k periods later to a ONE-OFF unit

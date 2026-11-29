@@ -9,7 +9,7 @@ Signature: the PERIOD variations of `-estwin 180 -O -1` are those of
 `-estwin 180` (origin 180), 35 months earlier. And the aggregate (`-a`) left
 from the window end too.
 
-C reference on these two files (drtran 1.0, `-b 0 -estwin 180 -O -1 -f 4`):
+C reference on these two files (atsw-gui main 78fdaef, `-b 0 -estwin 180 -O -1 -f 4`):
 WTI 1/2020 = 60.94, period +1.76; aggregate IPC_ES + WTI, l = 1: sd 4.7069.
 
 Usage: python3 scripts/repro_bug90_origen_con_ventana.py   Exits 1 while open.

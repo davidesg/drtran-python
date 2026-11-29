@@ -628,6 +628,13 @@ recorded rather than "fixed" in the C: it is a defensible choice for a
 diagnostic plot and only misleading in this particular table, and one proven bug
 in this column per session is enough.
 
+> **Superseded (BUG-55, fixed in the C on 2026-09-27).** The standardized
+> residuals came from calling `elf` with `atf = FALSE`; the forecast itself was
+> using them. Since that fix the C prints the raw innovations too, and the two
+> ERR columns agree: checked on 2026-11-29 on `tests/data/passthrough`
+> (WTI, last three observations: −6.8918, 5.4579, 3.1149 in the C; −6.89, 5.46,
+> 3.11 in the port). A binary built before that date still shows the old column.
+
 ## 6. Homologation with the binary
 
 `test_homologation_c.py` and `test_network.py` **relaunch the binary live**
