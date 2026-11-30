@@ -355,11 +355,37 @@ def _dates(ts, origin, horizon):
     return out
 
 
-def _forecast_block(fit, cast_spec, horizon, origin):
-    """The forecast report, one table per series, in the C's own layout.
+def _c_order(m, links):
+    """The order in which the C writes the tables: its `net_topo`
+    (lib/netfile), one sweep after another over the series, each one taken as
+    soon as nothing it receives from is pending."""
+    indeg = [0] * m
+    for l in links:
+        indeg[l.out] += 1
+    done, order, changed = [False] * m, [], True
+    while changed:
+        changed = False
+        for i in range(m):
+            if done[i] or indeg[i] > 0:
+                continue
+            order.append(i)
+            done[i] = changed = True
+            for l in links:
+                if l.inp == i:
+                    indeg[l.out] -= 1
+    return order if len(order) == m else list(range(m))
 
-    LEVEL in original units, then the PERIOD and ANNUAL variations with their
-    standard errors, then the residual (ERR) on the observed rows. The variations
+
+def _forecast_block(fit, cast_spec, horizon, origin, inputs_first=False):
+    """The forecast report, one table per series: fuf's table, as the C writes
+    it (drtran.c; fuf's forecast_table_acii), with its four decimals. The same
+    table in fue, drvarma and drvec. `inputs_first` is the order of the C under
+    `-0`, where the links exist with every weight fixed at zero.
+
+    LEVEL in original units, then the period (QUARTER/MONTH) and ANNUAL
+    variations, every standard deviation in the metric of the variations
+    (`vscale`, the level's too, as in the C), then the residual (ERR) on the
+    observed rows. The variations
     are differences of the TRANSFORMED level (`ystar` in the C), not of the level
     itself: with a log transformation and refactor=100 a difference of 100*log IS
     the percentage change, exactly rather than approximately.
@@ -382,7 +408,12 @@ def _forecast_block(fit, cast_spec, horizon, origin):
     a, ifa = residuals(fit.x, cast_spec, embed=fit.embed)
     out = []
 
-    for i, sc in enumerate(cast_spec.series):
+    bar = " +" + "-" * 76 + "+"
+    dash9, dash8 = f" {'-':>9}", f" {'-':>8}"
+    order = (list(range(1, cast_spec.m)) + [0] if inputs_first
+             else _c_order(cast_spec.m, cast_spec.links))
+    for i in order:
+        sc = cast_spec.series[i]
         model = sc.spec.model
         ts = model.series
         freq = int(getattr(ts, "freq", 1) or 1)
@@ -391,27 +422,28 @@ def _forecast_block(fit, cast_spec, horizon, origin):
         # the C's `vscale`: in log models the variation goes in % (x100/refactor,
         # as fuf does); in levels, as a plain difference (/refactor, as forsil)
         vscale = (100.0 / refc) if abs(lam) < 1e-8 else (1.0 / refc)
-        unit = "%" if abs(lam) < 1e-8 else "dif"
 
         level, ystar_f, ystar_h = to_level(fc, cast_spec, series=i,
                                            origin=origin, transformed=True)
         star = np.concatenate([ystar_h, ystar_f])
         nb = len(ystar_h)
-        dates = _dates(ts, origin, horizon)
 
         se_l = fc.se("level", i)
         se_p = fc.se("diff", i)
         se_a = fc.se("annual", i) if freq > 1 and fc.var_annual is not None \
             else None
 
-        out += ["", "=" * 78,
-                f"  FORECAST REPORT — {sc.name}",
-                f"  origin: observation {nb}    lead time: {horizon}"
-                f"    variation in {unit}",
-                "=" * 78,
-                "     DATE  |     LEVEL     STD  |   PERIOD    STD  "
-                "|   ANNUAL    STD  |     ERR",
-                "  " + "-" * 74]
+        def date(obs):
+            return f"  {_dates(ts, obs - 1, 1)[0]:>7s}"
+
+        out += ["", "FORECAST REPORT: ", f"VARIABLE NAME: {sc.name}",
+                f"FORECAST ORIGIN : {_dates(ts, nb - 1, 1)[0]}",
+                f"LEAD TIME FOR FORECASTING: {horizon}", "", bar,
+                " |       |       LEVEL        |              VARIATION              |         |",
+                " | DATE  +--------------------+-------------------------------------+   ERR   |",
+                " |       |   VALUE   |  STD   | QUARTER |  STD   | ANNUAL  |  STD   |         |",
+                " |       |           |        | /MONTH  |        |         |        |         |",
+                bar]
 
         # Observed rows: the last `horizon`+1, the origin included.
         #
@@ -424,27 +456,25 @@ def _forecast_block(fit, cast_spec, horizon, origin):
         n_res = 0 if ifa or a is None else a.shape[0]
         lost = nb - n_res                      # observations the differencing ate
         for t in range(max(1, nb - horizon), nb + 1):
-            d = _dates(ts, t - 1, 1)[0]
-            per = f"{vscale * (star[t - 1] - star[t - 2]):8.2f}" if t >= 2 else "       -"
-            ann = (f"{vscale * (star[t - 1] - star[t - 1 - freq]):8.2f}"
-                   if freq > 1 and t - 1 - freq >= 0 else "       -")
+            line = date(t) + f" {float(ts.data[t - 1]):11.4f}" + dash8
+            line += (f" {vscale * (star[t - 1] - star[t - 2]):9.4f}" if t >= 2
+                     else dash9) + dash8
+            line += (f" {vscale * (star[t - 1] - star[t - 1 - freq]):9.4f}"
+                     if freq > 1 and t - 1 - freq >= 0 else dash9) + dash8
             k = t - lost - 1
-            err = f"{vscale * a[k, i]:8.2f}" if 0 <= k < n_res else "       -"
-            out.append(f"  {d:>8s}  | {ts.data[t - 1]:9.2f}       - "
-                       f"| {per}      - | {ann}      - | {err}")
-        out.append("  " + "-" * 74)
+            line += f" {vscale * a[k, i]:9.4f}" if 0 <= k < n_res else dash9
+            out.append(line)
 
         for l in range(horizon):
             t = nb + l                          # index into `star`
-            per = vscale * (star[t] - star[t - 1])
-            ann = (vscale * (star[t] - star[t - freq])
-                   if freq > 1 and t - freq >= 0 else None)
-            sa = f"{vscale * se_a[l]:6.2f}" if se_a is not None else "     -"
-            av = f"{ann:8.2f}" if ann is not None else "       -"
-            out.append(f"  {dates[l]:>8s}  | {level[l]:9.2f}  {se_l[l]:6.2f} "
-                       f"| {per:8.2f} {vscale * se_p[l]:6.2f} "
-                       f"| {av} {sa} |        -")
-        out.append("=" * 68)
+            f2 = star[t] - star[t - 1]
+            f3 = star[t] - star[t - freq] if t - freq >= 0 else 0.0
+            line = date(t + 1) + f" {level[l]:11.4f} {vscale * se_l[l]:8.4f}"
+            line += f" {vscale * f2:9.4f} {vscale * se_p[l]:8.4f}"
+            line += (f" {vscale * f3:9.4f} {vscale * se_a[l]:8.4f}"
+                     if se_a is not None else dash9 + dash8)
+            out.append(line + dash9)
+        out.append(bar)
 
     # ── the forecast error variance decomposition ────────────────────────────
     receivers = sorted({l.out for l in cast_spec.links})
@@ -731,7 +761,8 @@ def _run(o, files):
             fc_cs = build_cast_spec(truncate(full, forigin), links=links)
         else:
             fc_cs = cs
-        parts.append(_forecast_block(f, fc_cs, o["horizon"], None))
+        parts.append(_forecast_block(f, fc_cs, o["horizon"], None,
+                                     inputs_first=o["no_transfer"]))
 
     # ── the rolling origin, out of sample ────────────────────────────────────
     if o["estwin"]:

@@ -19,5 +19,8 @@ Two univariate optima, IPC_ES and WTI, monthly 02/2002–12/2019, from
   defect, reported separately).
 - `IPC_ES_cadena.pre` — IPC_ES as the chain test builds it (`art.batch_build`,
   then fue): λ=0, d=1, 11 harmonics; ℓ=−7.297333.
+- `forecast_report_c.txt` — the forecast report (fuf's table, both series) cut
+  from the `.out` of the C: `drtran IPC_ES_cadena.pre WTI_autonomo.pre -b 0
+  -r 0 -s 1 -f 6` (atsw-gui main, f514166).
 
-Tests: `tests/test_passthrough_fixtures.py`.
+Tests: `tests/test_passthrough_fixtures.py`; the table, in `tests/test_cli.py`.
