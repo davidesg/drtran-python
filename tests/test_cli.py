@@ -157,6 +157,50 @@ def test_missing_files_are_reported_by_name():
     assert code == 1 and "no_such.pre" in err
 
 
+def _forecast_row(text, name, date):
+    """The numbers of one FORECAST row of fuf's table for series `name`:
+    level, its s.d., period variation, s.d., annual variation, s.d. A forecast
+    row is the one whose second column (the level's s.d.) is a number."""
+    block = text.split(f"VARIABLE NAME: {name}\n")[1].split("FORECAST REPORT: ")[0]
+    for l in block.splitlines():
+        f = l.split()
+        if f and f[0] == date and f[2] != "-":
+            return [float(x) for x in f[1:7]]
+    raise AssertionError(f"{name} {date}: no forecast row")
+
+
+DATA = os.path.join(os.path.dirname(__file__), "data")
+
+
+@pytest.mark.parametrize("folder, y, x", [
+    ("passthrough", "IPC_ES_cadena.pre", "WTI_autonomo.pre"),   # in logarithms
+    ("monetario", "GS1_m01.pre", "FF_m03.pre"),      # in levels, scale 100
+])
+def test_the_forecast_report_is_the_table_of_fuf_as_the_C_writes_it(folder, y, x):
+    """The table of the `.out` is fuf's, the one the C writes (drtran.c) and
+    the one fue, drvarma and drvec write: `forecast_report_c.txt` is cut from
+    the `.out` of `drtran Y.pre X.pre -b 0 -r 0 -s 1 -f 6` (atsw-gui main,
+    f514166). Same lines, same columns; the numbers to the last decimal the
+    table prints, give or take two units of it."""
+    d = os.path.join(DATA, folder)
+    code, out, _err = run(os.path.join(d, y), os.path.join(d, x),
+                          "-b", "0", "-r", "0", "-s", "1", "-f", "6", "-Q",
+                          "-o", "-")
+    assert code == 0
+    ours = out[out.index("FORECAST REPORT: "):].splitlines()
+    theirs = open(os.path.join(d, "forecast_report_c.txt")).read().splitlines()
+    ours = ours[:len(theirs)]
+    assert len(ours) == len(theirs)
+    for a, b in zip(ours, theirs):
+        fa, fb = a.split(), b.split()
+        assert len(a) == len(b) and len(fa) == len(fb), (a, b)
+        for u, v in zip(fa, fb):
+            try:
+                assert float(u) == pytest.approx(float(v), abs=2.1e-4), (a, b)
+            except ValueError:
+                assert u == v, (a, b)
+
+
 # ── end to end, against the binary ───────────────────────────────────────────
 @needs_cases
 def test_the_canonical_run_reproduces_the_C(tmp_path):
@@ -174,33 +218,23 @@ def test_the_canonical_run_reproduces_the_C(tmp_path):
     assert "-718.287406" in text                       # the log-likelihood
     assert "0.016400" in text and "-0.010747" in text  # omega(B)
 
-    # the forecast table, level and s.e., as the C publishes them. Compared as
-    # NUMBERS: the C rounds to two decimals and this prints four, so `in` would
-    # pass on 82.01 and fail on 83.44 for no reason but the rounding.
-    blocks = text.split("FORECAST REPORT —")
-    assert len(blocks) == 3, "one block per series"
+    # the forecast table, level and s.e., as the C publishes them: fuf's
+    # table, one per series, the input before the output as in the C
+    assert [l.split(": ")[1] for l in text.splitlines()
+            if l.startswith("VARIABLE NAME: ")] == ["WTI", "ES_CPI"]
 
-    def read_row(block, date):
-        """(level, s.e.) of a forecast row: DATE | LEVEL STD | PERIOD STD | ..."""
-        for l in block.splitlines():
-            if date in l and "|" in l:
-                fields = l.replace("|", " ").split()
-                if len(fields) >= 3 and fields[2] != "-":
-                    return float(fields[1]), float(fields[2])
-        raise AssertionError(date)
+    for date, level, se in [("1/2020", 82.01, 0.24),
+                            ("2/2020", 82.02, 0.44),
+                            ("6/2020", 83.44, 0.95)]:
+        row = _forecast_row(text, "ES_CPI", date)
+        assert row[0] == pytest.approx(level, abs=0.005)
+        assert row[1] == pytest.approx(se, abs=0.005)
 
-    for date, level, se in [(" 1/2020", 82.01, 0.24),
-                             (" 2/2020", 82.02, 0.44),
-                             (" 6/2020", 83.44, 0.95)]:
-        v, e = read_row(blocks[1], date)                    # ES_CPI
-        assert v == pytest.approx(level, abs=0.005)
-        assert e == pytest.approx(se, abs=0.005)
-
-    for date, level, se in [(" 1/2020", 60.76, 8.29),
-                             (" 6/2020", 61.14, 27.10)]:
-        v, e = read_row(blocks[2], date)                    # WTI, the input
-        assert v == pytest.approx(level, abs=0.005)
-        assert e == pytest.approx(se, abs=0.005)
+    for date, level, se in [("1/2020", 60.76, 8.29),
+                            ("6/2020", 61.14, 27.10)]:
+        row = _forecast_row(text, "WTI", date)                # the input
+        assert row[0] == pytest.approx(level, abs=0.005)
+        assert row[1] == pytest.approx(se, abs=0.005)
 
     assert "ADEQUATE" in text                            # the diagnostics ran
 
@@ -271,21 +305,10 @@ def test_the_report_carries_the_variation_columns_and_the_decomposition():
     code, out, _err = run(ES, WTI, "-b", "0", "-r", "0", "-s", "1", "-f", "6",
                           "-Q", "-o", "-")
     assert code == 0
-    assert "PERIOD" in out and "ANNUAL" in out
+    assert "/MONTH" in out and "ANNUAL" in out
 
     # 1/2020: level 82.01 (0.24), period -1.00 (0.24), annual 1.07 (0.24)
-    es_block = out.split("FORECAST REPORT —")[1]     # ES_CPI's, not WTI's
-    row = [l for l in es_block.splitlines()
-           if l.strip().startswith("1/2020") and "|" in l
-           and l.replace("|", " ").split()[1] != "-"]
-    assert row, "the first forecast row is missing"
-    # DATE | LEVEL STD | PERIOD STD | ANNUAL STD | ERR -- the last is "-" on a
-    # forecast row, so take the numeric fields and stop at the first dash
-    nums = []
-    for tok in row[0].replace("|", " ").split()[1:]:
-        if tok == "-":
-            break
-        nums.append(float(tok))
+    nums = _forecast_row(out, "ES_CPI", "1/2020")
     assert nums[0] == pytest.approx(82.01, abs=0.005)
     assert nums[1] == pytest.approx(0.24, abs=0.005)
     assert nums[2] == pytest.approx(-1.00, abs=0.005)

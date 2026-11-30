@@ -41,8 +41,10 @@ def corre(nombre, *extra):
 
 
 def variaciones(txt, serie):
-    bloque = txt.split(f"FORECAST REPORT — {serie}")[1]
-    filas = re.findall(r"^\s*\d+/\d{4}\s*\|\s*([\d.]+)\s+[\d.]+\s*\|\s*(-?[\d.]+)\s+[\d.]+",
+    # fuf's table: DATE  VALUE STD  PERIOD STD  ANNUAL STD  ERR; a forecast row
+    # is the one whose STD is a number
+    bloque = txt.split(f"VARIABLE NAME: {serie}\n")[1].split("FORECAST REPORT: ")[0]
+    filas = re.findall(r"^\s*\d+/\d{4}\s+([\d.]+)\s+[\d.]+\s+(-?[\d.]+)\s+[\d.]+",
                        bloque, re.M)[:4]
     return [(float(a), float(b)) for a, b in filas]
 

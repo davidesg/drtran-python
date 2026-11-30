@@ -4,6 +4,19 @@ Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`
 
 ## Unreleased
 
+**The forecast report of the `.out` is fuf's table, as in the C.** The port
+still wrote the table the C had before it took fuf's (`FORECAST REPORT — name`,
+two decimals, `PERIOD`/`ANNUAL`). It now writes `FORECAST REPORT: `, `VARIABLE
+NAME`, `FORECAST ORIGIN`, `LEAD TIME FOR FORECASTING` and the boxed table with
+four decimals, one per series and in the C's order (the inputs before the
+output): the same table fue, drvarma and drvec write, byte for byte the C's on
+`tests/data/passthrough`, on a fixed window with `-O` and on models in levels.
+The numbers are the ones the port already computed, but one: the standard
+deviation beside the LEVEL was not put in the metric of the table when that
+metric is not the model's own (a model in levels with a scale factor, or in
+logarithms without one); it is now, as in the C. What reads the `.out` of the
+C (janus) now reads the port's too.
+
 **The fixed window forecasts from the origin it is told (BUG-90).** With
 `-estwin E -O g` (and `-O -1`, the real-time mode) the port forecast the
 window's own cast and printed that path under the origin's dates; the
