@@ -2,7 +2,7 @@
 
 Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`.
 
-## Unreleased
+## 0.2.8 — 2026-12-18
 
 **The forecast report of the `.out` is fuf's table, as in the C.** The port
 still wrote the table the C had before it took fuf's (`FORECAST REPORT — name`,
