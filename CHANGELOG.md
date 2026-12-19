@@ -2,7 +2,7 @@
 
 Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`.
 
-## Sin publicar
+## 0.2.9 — 2026-12-19
 
 **mtram works on Windows (BUG-91).** The tools imported scipy, the engines and
 matplotlib when they were called, and on Windows a DLL loaded while the server
