@@ -2744,7 +2744,7 @@ Encontrados en el uso de un curso: once grupos de alumnos construyeron funciones
 - **El cambio de la ℓ del WTI según el IPC que lo acompaña.** Es la muestra común, recortada a propósito.
 
 **Sin reproducir:**
-- **Los tiempos de espera:** `load_pre(check)` de más de 10 minutos, y `refine_link(smax=6)` y `evaluate` por encima de 60 s. En Linux todo tarda menos de 6 s, también con el `.pre` que se colgó (`scripts/repro_p07_tiempos.py`). Se sospecha la plataforma de los alumnos, Windows con las ruedas sin el motor compilado. Para confirmarlo hay que ejecutar en esa máquina `python -c "import drvarma._engine as e; print(e.engine_backend())"`. Propuesta: que `load_pre` informe del backend de fue y drvarma, y que cada herramienta diga cuánto ha tardado.
+- **Los tiempos de espera:** `load_pre(check)` de más de 10 minutos, y `refine_link(smax=6)` y `evaluate` por encima de 60 s. En Linux todo tarda menos de 6 s, también con el `.pre` que se colgó (`scripts/repro_p07_tiempos.py`). Se sospecha la plataforma de los alumnos, Windows con las ruedas sin el motor compilado. Para confirmarlo hay que ejecutar en esa máquina `python -c "import drvarma._engine as e; print(e.engine_backend())"`. Propuesta: que `load_pre` informe del backend de fue y drvarma, y que cada herramienta diga cuánto ha tardado. **Ver BUG-91 (19-dic-2026): el cuelgue de `load_pre` en Windows era la carga de una DLL mientras el servidor lee stdin, no la rueda.**
 - **El +11,4 de N0 con D = 1 y la entrada sin D (un grupo).** Tres variantes de D = 1 cuadran a 1e-7.
 
 ## BUG-71. La puerta N0 no cuadra con factores ifadf: `_en_muestra_comun` cuenta las pérdidas como d + D·s — **FIXED 2026-11-27**
@@ -3235,3 +3235,22 @@ La variación de +1,17 del puerto era la de 1/2017, la primera tras la ventana.
 - Tests: `tests/test_bug90_origen_con_ventana.py`.
 
 **Corrección (2026-11-29, el mismo día).** La primera versión de este parte daba como referencia del C un binario instalado del 20 de septiembre, anterior a BUG-55, y anotaba «aparte» dos cosas que eran de ese binario y no del C: una diferencia de 0,02 en el IPC_ES entre el C y el puerto, y una violación de segmento con `-estwin` mayor que la muestra. Con el C de `atsw-gui` main (78fdaef) ninguna de las dos existe: el IPC_ES a un paso es 97,1225 en los dos y el agregado 158,0654 en los dos. La tabla de arriba lleva ya los números del C actual. El defecto de este parte no cambia.
+
+
+## BUG-91. En Windows mtram se cuelga en la primera llamada que carga una DLL: `load_pre` no vuelve
+
+**Qué es.** Las herramientas de mtram importan lo que usan cuando se las llama: `load_pre` llega a `fue.cast_us` (`drtran/cast.py`, `build_cast_spec`), que importa scipy, y scipy carga la DLL de sus BLAS (`scipy/linalg/blas.py`, `_fblas`). En Windows, una DLL que se carga mientras el servidor está leyendo stdin por la tubería del cliente se queda esperando, y la llamada no vuelve. En Linux y macOS no pasa.
+
+**Cómo se encontró.** En la prueba de uso de atsw 2.2.0 desde PyPI (art-python, `atsw-suite/preflight/uso.py`, 19-dic-2026). En windows-latest, con Python 3.10 y 3.14, `mtram.load_pre` no volvió en 90 minutos. El volcado de la pila del servidor (`faulthandler`) lo dejó en la carga de `_fblas`, en el hilo principal y dentro de la llamada. Un servidor FastMCP mínimo hace lo mismo sin nada de la suite: importando `scipy.linalg` al arrancar responde en 0,8 s, y dentro de la herramienta se cuelga. Le pasa igual a sima, con `drvarma` (sima BUG-0022).
+
+Es, casi con seguridad, «los tiempos de espera» del rodaje de la práctica 7 (más arriba): `load_pre(check)` de más de 10 minutos en las máquinas de los alumnos, con Windows. Entonces se sospechó de las ruedas sin el motor compilado; la rueda no tiene que ver.
+
+**Reproducción.** `python3 scripts/repro_bug91_windows_stdio.py` (sale con 1 mientras esté abierto). El cuelgue sólo se ve en Windows; lo que lo evita se comprueba en cualquier sistema: arranca el `main()` de mtram con `FastMCP.run` cambiado por una comprobación de `sys.modules`.
+```
+antes    not loaded when the server starts reading stdin: scipy.linalg._fblas, scipy.optimize, scipy.stats, fue.cast_us
+después  not loaded when the server starts reading stdin: none
+```
+
+**Qué cuesta.** mtram no se puede usar en Windows con un cliente MCP (Claude Desktop, Claude Code): la primera herramienta que estima no vuelve nunca.
+
+**Arreglo.** `mcp_server._preload()`, llamado en `main()` antes de `mcp.run()`: importa lo que las herramientas cargan al llamarlas (scipy, fue y drvarma con sus motores en C, matplotlib con Agg, pyfug, `art.describe`), lo opcional sólo si está. Cuesta 1,3 s al arrancar. No cambia ningún número. Tests: `tests/test_bug91_preload.py`.

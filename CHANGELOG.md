@@ -2,6 +2,14 @@
 
 Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`.
 
+## Sin publicar
+
+**mtram works on Windows (BUG-91).** The tools imported scipy, the engines and
+matplotlib when they were called, and on Windows a DLL loaded while the server
+reads stdin from the client's pipe waits forever: `load_pre` never returned.
+The server now loads them when it starts, before it reads stdin (1.3 s). No
+number changes.
+
 ## 0.2.8 — 2026-12-18
 
 **The forecast report of the `.out` is fuf's table, as in the C.** The port
