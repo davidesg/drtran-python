@@ -3758,8 +3758,41 @@ def _cli_flags():
         sys.exit(0)
 
 
+# Lo que las herramientas importan al ser llamadas y que carga una DLL: scipy
+# (sus BLAS y LAPACK), los motores compilados de fue y drvarma, y matplotlib.
+PRELOAD = ("scipy.linalg", "scipy.optimize", "scipy.stats",
+           "fue", "fue.cast_us", "fue.forecast", "fue.diagnostics",
+           "drvarma", "drvarma.diagnostics", "drvarma.estimate_py",
+           "matplotlib.pyplot", "pyfug.graphics", "art.describe")
+
+
+def _preload():
+    """Carga ANTES de leer stdin lo que las herramientas cargan al llamarlas
+    (BUG-91). En Windows, una DLL que se carga mientras el servidor lee stdin
+    por la tubería del cliente se queda esperando: `load_pre` no volvía nunca.
+    Al arrancar cuesta un par de segundos, y nada después."""
+    import importlib
+    import sys
+    try:
+        import matplotlib
+        matplotlib.use("Agg")              # como drtran.plots: sin ventanas
+    except ImportError:                    # matplotlib es opcional (drtran[plots])
+        pass
+    for m in PRELOAD:
+        try:
+            importlib.import_module(m)
+        except ImportError:                # los opcionales que no estén
+            pass
+    for m in ("fue", "drvarma"):           # el motor en C se carga al usarlo
+        try:
+            sys.modules[m].engine_backend()
+        except Exception:                  # noqa: BLE001 -- sin motor, Python
+            pass
+
+
 def main():                                                # pragma: no cover
     _cli_flags()
+    _preload()
     mcp.run()
 
 
