@@ -169,7 +169,10 @@ drtran-py ES_CPI_m10.pre WTI_ar1.pre -b 0 -r 0 -s 1 -V -f 6
 fixed and rolls the forecast origin forward, reporting MAE / RMSE / MAPE by
 horizon — the only way to decide **empirically** whether one specification
 forecasts better than another, since every other figure the program prints is
-theoretical. `-C FILE` writes the per-origin errors as CSV.
+theoretical. `-C FILE` writes the per-origin errors as CSV
+(`origin,horizon,actual,forecast,error`, with `error` = forecast − actual, as the
+C writes it: the opposite sign of fuf's convention, which drvarma and drvec
+follow).
 
 `-L` writes the SPS forecast report — **fuf's own**, so a univariate report from
 fuf and a transfer-function report from drtran are the same page.

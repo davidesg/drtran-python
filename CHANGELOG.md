@@ -2,6 +2,18 @@
 
 Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`.
 
+## Unreleased
+
+**mtram announces drtran's version (BUG-92).** `serverInfo.version` in the
+`initialize` was the version of the `mcp` library (1.30.0); now it is
+drtran's.
+
+**`write_inp` creates its folder (BUG-93).** With an `outdir` that did not
+exist it failed with "No such file or directory".
+
+Both found by the use test of atsw (art-python,
+docs/ESTUDIO-prueba-de-uso.md, findings 1 and 8). No number changes.
+
 ## 0.2.9 — 2026-12-19
 
 **mtram works on Windows (BUG-91).** The tools imported scipy, the engines and

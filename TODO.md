@@ -6,6 +6,33 @@ the non-negotiable principle and the validation criterion, and
 that are not translation, the homologation figures and the defects the port found
 in the original.
 
+## PRIORIDAD — El signo del error de la evaluación, el de fuf (2026-12-20)
+
+El CSV de `-C` (y el de `mtram.evaluate`) escribe `error` = previsión −
+observado. El resto de la escuela usa observado − previsión: el ERR de forsil,
+de fuf y de predice (el residuo `a`), drvarma y drvec. El de drtran no tiene
+origen en la escuela: nació nuevo en drtran.c el 14-jul-2026 (`cd825f03`,
+`recursive_eval`, `real err = LVL[1][l] - act`), y el porte lo copió. TASTE no
+escribe error. Decisión del analista: tiene que ser compatible con la suite y
+con los otros programas de la escuela.
+
+Con la regla de oro, en este orden:
+
+- [ ] el C (atsw-gui `engines/drtran/src/drtran.c`, `recursive_eval`):
+      `err = act − LVL[1][l]`; su batería (sección del `-C`) fija el signo,
+      no sólo la cabecera; y `make check` entero (fcomp y atsw-cli leen el
+      CSV);
+- [ ] el porte (`src/drtran/evaluate.py`, `rolling_evaluation`): el mismo
+      signo, re-homologado contra el C byte a byte en el CSV;
+- [ ] mtram: el docstring de `evaluate` y `docs/TOOLS.md`, el README, el
+      CHANGELOG y la nota de «Unreleased» («It is kept»);
+- [ ] janus: `evaluation.py` dice que drtran escribe al revés y recalcula; se
+      quita la salvedad (sigue recalculando);
+- (art-python `atsw-suite/preflight/pruebas.py` escribe a mano un CSV con
+  la forma del de drtran, y ya con observado − previsión: no cambia.)
+
+MAE, RMSE y MAPE no se mueven; sólo cambia el signo de una columna.
+
 ## m6 EP <- EC: both on the MA wall (2026-09-28) — resolved
 
 `M6_EP.pre M6_EC.pre -b 0 -r 0 -s 1`. The C stops after 35 iterations with

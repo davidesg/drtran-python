@@ -180,7 +180,13 @@ def fixed_window_fit(specs, links, window, slots_of=None, **kw):
 
 
 def write_rolling_csv(ev, path):
-    """The per-origin errors, one row per (origin, horizon)."""
+    """The per-origin errors, one row per (origin, horizon).
+
+    `error` is forecast minus actual, as the C writes it (`recursive_eval`):
+    the opposite sign of fuf's convention, which drvarma and drvec follow.
+    Kept as the C's (the use test of atsw, finding 9; the analyst's decision,
+    2026-12-20): what reads this file recomputes the error or squares it.
+    """
     with open(path, "w") as f:
         f.write("origin,horizon,actual,forecast,error\n")
         for o, h, a, fo, e in ev.rows:

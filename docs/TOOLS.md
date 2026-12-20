@@ -22,9 +22,9 @@
 | [`overfit`](#overfit) | Overfit ON PURPOSE: enlarge the transfer and see whether it protests. |
 | [`plot_calibration`](#plot-calibration) | PLOT the CCF **with and without** the dominant anomaly — the verification. |
 | [`plot_ccf`](#plot-ccf) | PLOT the prewhitened CCF of one link — the identification instrument. |
-| [`plot_forecast`](#plot-forecast) | PLOT the level forecast with its band, over the recent history. |
+| [`plot_forecast`](#plot-forecast) | PLOT fuf's forecast graph for one series — the figure fuf, art and sima |
 | [`plot_impulse_response`](#plot-impulse-response) | PLOT nu(k) and its cumulative sum, each with a 95 % band. |
-| [`plot_residuals`](#plot-residuals) | PLOT the residual series with its ACF and PACF — fue's own panel. |
+| [`plot_residuals`](#plot-residuals) | PLOT the residual series with its ACF and PACF — pyfug's fug -c figure. |
 | [`refine_link`](#refine-link) | Estimate a GENEROUS pure MA and read the denominator off its weights. |
 | [`set_network`](#set-network) | Fix the network to estimate: a JSON list of {out, inp, b, r, s}. |
 | [`variance_decomposition`](#variance-decomposition) | How much of the forecast error comes from EACH source of innovation. |
@@ -122,6 +122,7 @@ Do the two series of each link carry the SAME differencing operator?
 |---|---|---|---|
 | `name` | string | yes | — |
 | `link_index` | integer | no | `0` |
+| `lags` | string | no | `` |
 
 Is the transfer adequate, and is the input really exogenous?
 
@@ -133,6 +134,10 @@ Is the transfer adequate, and is the input really exogenous?
     Measured on the STRUCTURAL residuals: with a contemporaneous transfer the
     reduced-form ones are correlated by construction and would condemn a correct
     model.
+
+    The NOISE is read with the Ljung-Box Q of the output residual at several
+    lags, each with its p: `lags` ("12,24,39"), or by default s, 2s and 3s + 3
+    with seasonal data.
 
 ---
 
@@ -175,12 +180,23 @@ Estimate every parameter JOINTLY by exact maximum likelihood.
 | `name` | string | yes | — |
 | `window` | integer | yes | — |
 | `horizon` | integer | no | `6` |
+| `cns_path` | string | no | `` |
+| `path` | string | no | `` |
 
 Out-of-sample evaluation: estimate ONCE on 1..window, then roll the origin.
 
     The only thing here that compares the model against WHAT HAPPENED instead of
     against itself — every other figure the suite prints is theoretical. Run it
     on two specifications to decide empirically which forecasts better.
+
+    It evaluates the ADOPTED model: the constraints `estimate` used (its
+    `.cns`) by default, or those of `cns_path`. `window` counts observations of
+    the OUTPUT, and every series is cut at that DATE. The per-origin errors are
+    written to a CSV (`path`; by default in the temporary directory, like the
+    figures) and its path is returned. ITS `error` COLUMN IS FORECAST MINUS
+    ACTUAL, as the C writes it: the opposite sign of fuf's convention, which
+    drvarma, drvec and janus use. MAE, RMSE and MAPE do not depend on it;
+    janus recomputes the error from `actual` and `forecast`.
 
 ---
 
@@ -217,6 +233,7 @@ Forecast the LEVEL with its band, plus the period and annual variations.
 | `input_index` | integer | no | `1` |
 | `band` | string | no | `constant` |
 | `ident_pre` | string | no | `` |
+| `path` | string | no | `` |
 
 Identify (b, r, s) of ONE link by prewhitening and the CCF.
 
@@ -239,6 +256,9 @@ Identify (b, r, s) of ONE link by prewhitening and the CCF.
     alternative in `art` with the seasonality made DETERMINISTIC, and pass it
     here.
 
+    `path` is where to save the CCF figure (PNG); by default, the temporary
+    directory. It draws the same lags the text cites.
+
 ---
 
 ## `identify_network`
@@ -257,8 +277,10 @@ Propose the whole NETWORK from the residual CCFs of the DIAGONAL fit.
     together contemporaneously.
 
     ⚠ IF THE PROPOSAL CONTAINS A CYCLE the system is SIMULTANEOUS: it has no
-    topological order and cannot be cast as a triangular VARMA. Tell the analyst
-    and route them to `sima`. Do not prune the cycle yourself to make it fit.
+    topological order and cannot be cast as a triangular VARMA. That is where
+    mtram ends. Tell the analyst and hand the SAME .pre files to `sima` (the
+    output gives the exact load_pre call). Do not prune the cycle yourself to
+    make it fit.
 
 ---
 
@@ -362,8 +384,9 @@ Overfit ON PURPOSE: enlarge the transfer and see whether it protests.
     enlarging it and finding the extra parameters non-significant.
 
     Two enlargements, one at a time: one more numerator weight (s+1) and one
-    denominator (r+1). Each is refitted jointly and compared by likelihood
-    ratio with 1 degree of freedom.
+    denominator (r+1). Each is refitted jointly FROM THE CURRENT OPTIMUM, with
+    the current constraints (the `.cns`), the new parameter at zero, and
+    compared by likelihood ratio with the free parameters it adds (1).
 
     **A failed experiment is not a confirmation.** Muñoz 6.4.3 abandons an
     overfit because "la situación de estimación está mal definida (altas
@@ -416,8 +439,9 @@ PLOT the prewhitened CCF of one link — the identification instrument.
     single-input transfer model assumes away. Bars on both sides mean the
     specification does not hold.
 
-    It is drvarma's canonical CCF drawing, so it looks the same as in `sima` and
-    as drvus drew it. Writes a PNG and returns its path.
+    It is drvarma's canonical CCF drawing — GraphMaker's, the one Treadway
+    approved and drtran's C GUI draws — so it looks the same as in `sima`.
+    Writes a PNG and returns its path.
 
 ---
 
@@ -432,11 +456,10 @@ PLOT the prewhitened CCF of one link — the identification instrument.
 | `series_index` | integer | no | `0` |
 | `path` | string | no | `` |
 
-PLOT the level forecast with its band, over the recent history.
-
-    The band is ASYMMETRIC under a log model — it is formed in the transformed
-    scale and mapped back — so it is drawn as it really is, not as a symmetric
-    ribbon. Writes a PNG and returns its path.
+PLOT fuf's forecast graph for one series — the figure fuf, art and sima
+    draw (pyfug): the recent history and the forecasts of the annual change
+    (a rate in % under a log model), with the error panel below. Writes a PNG
+    and returns its path.
 
 ---
 
@@ -469,7 +492,7 @@ PLOT nu(k) and its cumulative sum, each with a 95 % band.
 | `lags` | integer | no | `0` |
 | `path` | string | no | `` |
 
-PLOT the residual series with its ACF and PACF — fue's own panel.
+PLOT the residual series with its ACF and PACF — pyfug's fug -c figure.
 
     The same drawing `art` shows after a univariate fit, so the analyst reads one
     instrument, not two. These are the STRUCTURAL residuals: with a

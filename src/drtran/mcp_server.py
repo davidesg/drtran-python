@@ -274,6 +274,10 @@ REGLAS QUE NO SE NEGOCIAN
 
 mcp = FastMCP("mtram — Multivariate TRAnsfer Models (drtran)",
               instructions=_INSTRUCTIONS)
+# BUG-92: FastMCP no recibe la versión del servidor, y sin ella el
+# `initialize` anuncia la de la librería mcp («mtram 1.30.0»).
+from drtran import __version__ as _drtran_version   # noqa: E402
+mcp._mcp_server.version = _drtran_version
 
 # ── session state ──────────────────────────────────────────────────────────
 _SPECS: dict[str, list] = {}       # name -> [PreSpec, ...], first is the output
@@ -3381,7 +3385,10 @@ def evaluate(name: str, window: int, horizon: int = 6, cns_path: str = "",
     `.cns`) by default, or those of `cns_path`. `window` counts observations of
     the OUTPUT, and every series is cut at that DATE. The per-origin errors are
     written to a CSV (`path`; by default in the temporary directory, like the
-    figures) and its path is returned.
+    figures) and its path is returned. ITS `error` COLUMN IS FORECAST MINUS
+    ACTUAL, as the C writes it: the opposite sign of fuf's convention, which
+    drvarma, drvec and janus use. MAE, RMSE and MAPE do not depend on it;
+    janus recomputes the error from `actual` and `forecast`.
     """
     import os as _os
 
@@ -3705,6 +3712,9 @@ def write_inp(name: str, outdir: str = ".") -> str:
 
     f = _require_fit(name)
     specs = _require(name)
+    # BUG-93: la carpeta de destino se crea; antes, «No such file or directory»
+    outdir = os.path.expanduser(outdir or ".")
+    os.makedirs(outdir, exist_ok=True)
     se = standard_errors(f)
     if se.ifault:
         raise ValueError("no hay errores típicos utilizables (el hessiano en este "

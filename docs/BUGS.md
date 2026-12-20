@@ -3254,3 +3254,27 @@ después  not loaded when the server starts reading stdin: none
 **Qué cuesta.** mtram no se puede usar en Windows con un cliente MCP (Claude Desktop, Claude Code): la primera herramienta que estima no vuelve nunca.
 
 **Arreglo.** `mcp_server._preload()`, llamado en `main()` antes de `mcp.run()`: importa lo que las herramientas cargan al llamarlas (scipy, fue y drvarma con sus motores en C, matplotlib con Agg, pyfug, `art.describe`), lo opcional sólo si está. Cuesta 1,3 s al arrancar. No cambia ningún número. Tests: `tests/test_bug91_preload.py`.
+
+## BUG-92. mtram anuncia como versión la de la librería `mcp`, no la de drtran
+
+**Qué es.** En el `initialize` del protocolo, `serverInfo.version` es la versión del paquete `mcp` (1.30.0): `FastMCP(...)` no recibe la del servidor, y su servidor de bajo nivel cae en la de la librería. Un cliente que la enseñe dice «mtram 1.30.0». Les pasa igual a art, sima y janus.
+
+**Cómo se encontró.** En la prueba de uso de atsw (art-python, `docs/ESTUDIO-prueba-de-uso.md` §3, hallazgo 1, 19-dic-2026).
+
+**Reproducción.** `python3 scripts/repro_bug92_93_uso.py` (sale con 1 mientras éste o el BUG-93 estén abiertos).
+
+**Qué cuesta.** Nada se rompe; confunde a quien mira qué versión tiene conectada.
+
+**Arreglo.** Tras crear `mcp`, `mcp._mcp_server.version = drtran.__version__`. Test: `tests/test_bug92_93_uso.py`, por el `initialize` de una sesión en memoria.
+
+## BUG-93. `write_inp` falla si la carpeta de destino no existe
+
+**Qué es.** `mtram.write_inp(name, outdir=D)` con una `D` que no existe termina en «No such file or directory» al abrir el primer `.inp`, en vez de crear la carpeta.
+
+**Cómo se encontró.** En la prueba de uso de atsw (art-python, `docs/ESTUDIO-prueba-de-uso.md` §7, hallazgo 8, 19-dic-2026).
+
+**Reproducción.** `python3 scripts/repro_bug92_93_uso.py`.
+
+**Qué cuesta.** Un analista, o un agente, que pide escribir los bloques en una carpeta nueva recibe un error y tiene que crearla aparte.
+
+**Arreglo.** `write_inp` crea `outdir` (con `~` expandido) antes de escribir. No cambia ningún número. Test: `tests/test_bug92_93_uso.py`.
