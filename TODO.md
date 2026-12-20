@@ -18,13 +18,13 @@ con los otros programas de la escuela.
 
 Con la regla de oro, en este orden:
 
-- [ ] el C (atsw-gui `engines/drtran/src/drtran.c`, `recursive_eval`):
+- [x] el C (atsw-gui `engines/drtran/src/drtran.c`, `recursive_eval`):
       `err = act − LVL[1][l]`; su batería (sección del `-C`) fija el signo,
       no sólo la cabecera; y `make check` entero (fcomp y atsw-cli leen el
       CSV);
-- [ ] el porte (`src/drtran/evaluate.py`, `rolling_evaluation`): el mismo
+- [x] el porte (`src/drtran/evaluate.py`, `rolling_evaluation`): el mismo
       signo, re-homologado contra el C byte a byte en el CSV;
-- [ ] mtram: el docstring de `evaluate` y `docs/TOOLS.md`, el README, el
+- [x] mtram: el docstring de `evaluate` y `docs/TOOLS.md`, el README, el
       CHANGELOG y la nota de «Unreleased» («It is kept»);
 - [ ] janus: `evaluation.py` dice que drtran escribe al revés y recalcula; se
       quita la salvedad (sigue recalculando);

@@ -4,6 +4,13 @@ Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`
 
 ## Unreleased
 
+**The `error` of the evaluation is actual minus forecast, fuf's convention.**
+The CSV of `-C` and of mtram's `evaluate` wrote forecast minus actual, as the C
+did; the rest of the school (forsil, fuf, predice, drvarma, drvec, janus)
+writes observed minus forecast, and the sign had no origin in it. The C and the
+port change together (atsw-gui `engines/drtran`). Only the sign of that column
+changes: MAE, RMSE, MAPE and the comparisons do not move.
+
 **mtram announces drtran's version (BUG-92).** `serverInfo.version` in the
 `initialize` was the version of the `mcp` library (1.30.0); now it is
 drtran's.

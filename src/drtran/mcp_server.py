@@ -3385,10 +3385,9 @@ def evaluate(name: str, window: int, horizon: int = 6, cns_path: str = "",
     `.cns`) by default, or those of `cns_path`. `window` counts observations of
     the OUTPUT, and every series is cut at that DATE. The per-origin errors are
     written to a CSV (`path`; by default in the temporary directory, like the
-    figures) and its path is returned. ITS `error` COLUMN IS FORECAST MINUS
-    ACTUAL, as the C writes it: the opposite sign of fuf's convention, which
-    drvarma, drvec and janus use. MAE, RMSE and MAPE do not depend on it;
-    janus recomputes the error from `actual` and `forecast`.
+    figures) and its path is returned. ITS `error` COLUMN IS ACTUAL MINUS
+    FORECAST, fuf's convention, which drvarma, drvec and janus use (a positive
+    error: the series came out above its forecast).
     """
     import os as _os
 
