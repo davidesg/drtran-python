@@ -159,7 +159,7 @@ def test_the_csv_has_one_row_per_origin_and_horizon(tmp_path):
     assert set(rows[0]) == {"origin", "horizon", "actual", "forecast", "error"}
     for r in rows:
         assert float(r["error"]) == pytest.approx(
-            float(r["forecast"]) - float(r["actual"]), abs=1e-9)
+            float(r["actual"]) - float(r["forecast"]), abs=1e-9)
 
 
 def test_the_report_says_the_variances_are_theoretical():

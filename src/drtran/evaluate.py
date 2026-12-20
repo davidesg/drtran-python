@@ -144,7 +144,8 @@ def rolling_evaluation(x, specs, links, window, horizon, series=0,
 
         for l in range(1, H + 1):
             act = float(actual_all[e + l - 1])
-            err = float(level[l - 1]) - act
+            # fuf's convention and the school's: observed minus forecast
+            err = act - float(level[l - 1])
             sae[l - 1] += abs(err)
             sse[l - 1] += err * err
             if abs(act) > 1e-12:
@@ -182,10 +183,9 @@ def fixed_window_fit(specs, links, window, slots_of=None, **kw):
 def write_rolling_csv(ev, path):
     """The per-origin errors, one row per (origin, horizon).
 
-    `error` is forecast minus actual, as the C writes it (`recursive_eval`):
-    the opposite sign of fuf's convention, which drvarma and drvec follow.
-    Kept as the C's (the use test of atsw, finding 9; the analyst's decision,
-    2026-12-20): what reads this file recomputes the error or squares it.
+    `error` is actual minus forecast, fuf's convention, which drvarma and
+    drvec follow, as the C writes it (`recursive_eval`). Until 2026-12-20 both
+    wrote forecast minus actual; the sign had no origin in the school.
     """
     with open(path, "w") as f:
         f.write("origin,horizon,actual,forecast,error\n")
