@@ -26,7 +26,7 @@ Con la regla de oro, en este orden:
       signo, re-homologado contra el C byte a byte en el CSV;
 - [x] mtram: el docstring de `evaluate` y `docs/TOOLS.md`, el README, el
       CHANGELOG y la nota de «Unreleased» («It is kept»);
-- [ ] janus: `evaluation.py` dice que drtran escribe al revés y recalcula; se
+- [x] janus (#7): `evaluation.py` dice que drtran escribe al revés y recalcula; se
       quita la salvedad (sigue recalculando);
 - (art-python `atsw-suite/preflight/pruebas.py` escribe a mano un CSV con
   la forma del de drtran, y ya con observado − previsión: no cambia.)
