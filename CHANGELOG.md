@@ -4,6 +4,15 @@ Los informes completos están en `docs/BUGS.md`. Etiquetas de publicación: `v*`
 
 ## Unreleased
 
+**The live homologation runs against the current C.** The tests that relaunch
+the C binary took it from the standalone drtran repo, which is archived: its
+binary was of 24 September, with the old sign of the error and without the C's
+later fixes. They now take atsw-gui's `engines/drtran` (or `DRTRAN_C_DIR`). A
+new test compares the fixed-window evaluation (`-estwin E -f 6 -C`) with the
+C at three windows: to 1e-5, and with the sign. It is not byte for byte: at
+E = 180 and 190 the two optimizers stop one iteration apart at a flat optimum,
+and the forecasts differ by ~1e-6. No number of the port changes.
+
 **The `error` of the evaluation is actual minus forecast, fuf's convention.**
 The CSV of `-C` and of mtram's `evaluate` wrote forecast minus actual, as the C
 did; the rest of the school (forsil, fuf, predice, drvarma, drvec, janus)
