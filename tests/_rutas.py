@@ -17,6 +17,13 @@ def src(rel):
     return p + os.sep if rel.endswith("/") else p
 
 
+def c_drtran():
+    """The C drtran the port is homologated against: atsw-gui's `engines/drtran`
+    (the standalone drtran repo is archived and its binary is old), or the
+    tree in DRTRAN_C_DIR (a worktree on main, say)."""
+    return os.environ.get("DRTRAN_C_DIR") or src("atsw-gui/engines/drtran")
+
+
 def private(var):
     """The path a private dataset is given in `var`, or "" (the test skips)."""
     return os.environ.get(var, "")

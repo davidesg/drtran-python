@@ -10,13 +10,15 @@ internal invariant. They were generated with:
 (`-S` = the SUBTRACTING cast; `-V`, the embedded one, is the C's DEFAULT and is
 also checked here.)
 
-The C's battery (`test_battery.sh`, 296 PASS) covers the rest: synthetic truth,
+The C's battery (atsw-gui `engines/drtran/test_battery.sh`) covers the rest: synthetic truth,
 pass-through with Y=X, the m6 network and the guided driver's round trip.
 """
 
 import os
-from _rutas import src  # noqa: E402
+from _rutas import c_drtran, src  # noqa: E402
+import csv
 import subprocess
+import sys
 
 import pytest
 
@@ -24,7 +26,7 @@ drtran = pytest.importorskip("drtran")
 from drtran.cast import Link, build_cast_spec  # noqa: E402
 from drtran.estimate import fit, unpack  # noqa: E402
 
-C_REPO = src("drtran")
+C_REPO = c_drtran()
 CASES = os.path.join(C_REPO, "tests", "cases")
 BIN = os.path.join(C_REPO, "bin", "drtran")
 Y_PRE = os.path.join(CASES, "ES_CPI_m10.pre")
@@ -162,3 +164,39 @@ def test_against_the_live_binary(two, tmp_path):
         f = fit(build_cast_spec([Y, X], links=[Link(0, 1, b=b, r=r, s=s)]),
                 embed=embed)
         assert f.loglik == pytest.approx(ll_c, abs=1e-5), f"disagrees with {flag}"
+
+
+@pytest.mark.skipif(not os.path.exists(BIN), reason="no compiled binary")
+@pytest.mark.parametrize("window", [180, 190, 200])
+def test_the_fixed_window_evaluation_agrees_with_the_live_binary(window, tmp_path):
+    """`-estwin E -f H -C FILE`, the evaluation janus compares, against the C.
+
+    Not byte for byte: at a flat optimum the two optimizers can stop one
+    iteration apart (E = 180 and 190 here; 200 stops at the same one), and the
+    forecasts then differ by ~1e-6 on levels near 80. The tolerance is the
+    port's, 1e-5. The sign is checked too: an error is actual minus forecast,
+    fuf's convention, in the C and in the port.
+    """
+    args = [Y_PRE, X_PRE, "-b", "0", "-r", "0", "-s", "1",
+            "-estwin", str(window), "-f", "6"]
+    c_csv, p_csv = tmp_path / "c.csv", tmp_path / "p.csv"
+    subprocess.run([BIN, *args, "-C", str(c_csv), "-o", str(tmp_path / "c.out")],
+                   capture_output=True, text=True, timeout=600, cwd=C_REPO)
+    subprocess.run([sys.executable, "-m", "drtran.cli", *args, "-C", str(p_csv),
+                    "-o", str(tmp_path / "p.out")],
+                   capture_output=True, text=True, timeout=600, cwd=C_REPO,
+                   env={**os.environ, "PYTHONPATH": os.pathsep.join(
+                       p for p in sys.path if p)})
+    if not c_csv.exists():
+        pytest.skip("the binary wrote no CSV")
+    c = list(csv.DictReader(open(c_csv)))
+    p = list(csv.DictReader(open(p_csv)))
+    assert [(r["origin"], r["horizon"]) for r in c] == \
+           [(r["origin"], r["horizon"]) for r in p]
+    for rc, rp in zip(c, p):
+        assert rc["actual"] == rp["actual"]
+        assert float(rp["forecast"]) == pytest.approx(float(rc["forecast"]), abs=1e-5)
+        assert float(rp["error"]) == pytest.approx(float(rc["error"]), abs=1e-5)
+        for r in (rc, rp):
+            assert float(r["error"]) == pytest.approx(
+                float(r["actual"]) - float(r["forecast"]), abs=2e-6)

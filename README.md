@@ -190,7 +190,11 @@ with joint estimation, the identification of (b, r, s) by prewhitening + CCF, an
 the **network**: the `.dag`, the `.cns` slot table (fixed, shared, products and
 linear combinations) and the non-diagonal covariance. Then the diagnostics, the
 forecast — core and level layer — and the CLI. All homologated against the C
-binary to ~1e-7, with tests that **relaunch it live**. **170 tests**, green,
+binary to ~1e-7, with tests that **relaunch it live** (the C of atsw-gui,
+`engines/drtran`, or the tree in `DRTRAN_C_DIR`). The fixed-window evaluation
+(`-estwin E -f H -C`) agrees to 1e-5, not byte for byte: at a flat optimum the
+two optimizers can stop one iteration apart, with a different stopping reason,
+and the forecasts then differ by ~1e-6. **170 tests**, green,
 and validated against the external TASTE oracle (7 of 7 cases).
 
 Relloso's **m6** system (1997) is reproduced in full: diagonal −1709.511575 and
